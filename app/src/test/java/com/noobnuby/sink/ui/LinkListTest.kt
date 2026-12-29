@@ -4,12 +4,15 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -106,5 +109,34 @@ class LinkListTest : MainActivityTestBase() {
         waitForText("안 읽음 1")
         rule.onNodeWithContentDescription("읽음으로 표시").assertIsDisplayed().performClick()
         waitForText("안 읽은 글이 없어요")
+    }
+
+    @Test fun movingToReadCanBeUndone() {
+        save("https://a.com", "글")
+        waitForText("글")
+        rule.onNodeWithContentDescription("읽음으로 표시").performClick()
+        waitForText("읽음으로 옮겼어요")
+        rule.onNodeWithText("실행 취소").performClick()
+        waitForText("글")
+        assertEquals(listOf("https://a.com"), urls(false))
+    }
+
+    @Test fun thumbnailShowsOnlyWhenThereIsOneAndSurvivesUndo() {
+        val id = save("https://a.com", "글")
+        waitForText("글")
+        rule.onNodeWithTag("thumbnail", useUnmergedTree = true).assertDoesNotExist()
+        val png = ByteArrayOutputStream().also {
+            Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        assertTrue(app.thumbnails.save(id, png))
+        rule.waitForIdle()
+        rule.onNodeWithTag("thumbnail", useUnmergedTree = true).assertIsDisplayed()
+
+        rule.onNodeWithText("글").performTouchInput { longClick() }
+        rule.onNodeWithText("삭제").performClick()
+        waitForText("삭제했어요")
+        rule.onNodeWithText("실행 취소").performClick()
+        waitForText("글")
+        rule.onNodeWithTag("thumbnail", useUnmergedTree = true).assertIsDisplayed()
     }
 }

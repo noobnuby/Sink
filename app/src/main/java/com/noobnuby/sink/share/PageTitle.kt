@@ -22,9 +22,13 @@ private const val MAX_READ_NANOS = 30_000_000_000L
 private val ATTRIBUTE = Regex("([^\\s=/\"'>]+)\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)")
 private val SPACES = Regex("[\\s\\p{Cntrl}\\u00a0\\u200b\\u2028\\u2029\\u3000\\ufeff]+")
 
-/** `og:title`, 없으면 `<title>`. 둘 다 비어 있으면 null. */
-fun parseTitle(html: String): String? {
+/** [imageUrl]은 문서에 적힌 그대로라 상대 주소일 수 있다. */
+data class PageInfo(val title: String?, val imageUrl: String?)
+
+/** 제목은 `og:title`, 없으면 `<title>`. 이미지는 `og:image`, 없으면 `twitter:image`. */
+fun parsePage(html: String): PageInfo {
     var title: String? = null
+    val meta = mutableMapOf<String, String>()
     var i = html.indexOf('<')
     while (i >= 0) {
         var next = i + 1
@@ -37,7 +41,7 @@ fun parseTitle(html: String): String? {
                 val end = tagEnd(html, next)
                 if (end < 0) break
                 when (name) {
-                    "meta" -> ogTitle(html.substring(next, end))?.let { return it }
+                    "meta" -> metaProperty(html.substring(next, end))?.let { (key, value) -> meta.putIfAbsent(key, value) }
                     "title", "script", "style", "svg" -> {
                         next = html.indexOf("</$name", end, ignoreCase = true)
                         if (name == "title" && title == null && next >= 0) {
@@ -52,7 +56,7 @@ fun parseTitle(html: String): String? {
         if (next < 0) break
         i = html.indexOf('<', next)
     }
-    return title
+    return PageInfo(meta["og:title"] ?: title, IMAGE_KEYS.firstNotNullOfOrNull(meta::get))
 }
 
 /** 태그를 닫는 `>`의 위치. 따옴표로 감싼 속성값 안의 `>`는 건너뛴다. */
@@ -72,14 +76,21 @@ private fun tagEnd(html: String, from: Int): Int {
     return -1
 }
 
-private fun ogTitle(attributes: String): String? {
+private val IMAGE_KEYS = listOf("og:image", "og:image:url", "og:image:secure_url", "twitter:image", "twitter:image:src")
+
+/** 제목과 이미지에 쓰는 meta면 이름과 비어 있지 않은 값. */
+private fun metaProperty(attributes: String): Pair<String, String>? {
     val values = ATTRIBUTE.findAll(attributes).associate { match ->
         val value = match.groupValues[2]
         match.groupValues[1].lowercase() to
             if (value[0] == '"' || value[0] == '\'') value.substring(1, value.length - 1) else value
     }
-    val isOgTitle = listOf(values["property"], values["name"]).any { it?.trim().equals("og:title", ignoreCase = true) }
-    return if (isOgTitle) values["content"]?.let { cleanTitle(decodeEntities(it)) } else null
+    val key = listOfNotNull(values["property"], values["name"]).map { it.trim().lowercase() }
+        .firstOrNull { it == "og:title" || it in IMAGE_KEYS } ?: return null
+    val content = decodeEntities(values["content"] ?: return null)
+    // 이미지 주소는 길어도 자르면 안 된다.
+    val value = if (key == "og:title") cleanTitle(content) else content.trim().ifEmpty { null }
+    return value?.let { key to it }
 }
 
 // 태그로 해석되어 사라지지 않도록 '<'는 미리 바꿔 둔다.
@@ -115,11 +126,28 @@ private fun charsetOrNull(name: String): Charset? = runCatching {
 
 // ---- 가져오기 ----
 
+internal const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
+
 /**
- * 페이지 제목을 가져온다. 제목을 얻을 수 없는 링크면 null.
+ * 페이지의 제목과 대표 이미지 주소를 가져온다. HTML 페이지가 아니면 null.
  * @throws IOException 다시 시도하면 될 수도 있는 오류
  */
-internal fun fetchTitle(url: String): String? {
+internal fun fetchPage(url: String): PageInfo? = get(url, "text/html,application/xhtml+xml") { connection, type ->
+    if (type.substringBefore(';').trim().lowercase() !in HTML_TYPES) return@get null
+    val page = parsePage(decodeHtml(connection.inputStream.use { readLimited(it, MAX_PAGE_BYTES) }, type))
+    page.copy(imageUrl = page.imageUrl?.let { httpUrlOrNull(connection.url, it)?.toString() })
+}
+
+/**
+ * 이미지 파일을 가져온다. 이미지가 아니거나 너무 크면 null.
+ * @throws IOException 다시 시도하면 될 수도 있는 오류
+ */
+internal fun fetchImage(url: String): ByteArray? = get(url, "image/*") { connection, type ->
+    if (!type.trim().startsWith("image/", ignoreCase = true)) return@get null
+    connection.inputStream.use { readLimited(it, MAX_IMAGE_BYTES + 1) }.takeIf { it.size <= MAX_IMAGE_BYTES }
+}
+
+private fun <T> get(url: String, accept: String, read: (HttpURLConnection, String) -> T?): T? {
     var next = httpUrlOrNull(null, url)
     repeat(MAX_REDIRECTS + 1) {
         val current = next ?: return null
@@ -130,13 +158,9 @@ internal fun fetchTitle(url: String): String? {
             // 기본 동작은 http와 https 사이를 넘어가지 않아서 직접 따라간다.
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10; Mobile) Sink/1.0")
-            connection.setRequestProperty("Accept", "text/html,application/xhtml+xml")
+            connection.setRequestProperty("Accept", accept)
             when (val status = connection.responseCode) {
-                in 200..299 -> {
-                    val type = connection.contentType ?: return null
-                    if (type.substringBefore(';').trim().lowercase() !in HTML_TYPES) return null
-                    return parseTitle(decodeHtml(connection.inputStream.use(::readLimited), type))
-                }
+                in 200..299 -> return read(connection, connection.contentType ?: return null)
                 301, 302, 303, 307, 308 ->
                     next = connection.getHeaderField("Location")?.let { httpUrlOrNull(current, it) }
                 408, 429, in 500..599 -> throw IOException("HTTP $status")
@@ -162,12 +186,12 @@ private fun httpUrlOrNull(base: URL?, spec: String): URL? = try {
     null
 }
 
-private fun readLimited(input: InputStream): ByteArray {
+private fun readLimited(input: InputStream, limit: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val buffer = ByteArray(16 * 1024)
     val start = System.nanoTime()
-    while (out.size() < MAX_PAGE_BYTES) {
-        val n = input.read(buffer, 0, minOf(buffer.size, MAX_PAGE_BYTES - out.size()))
+    while (out.size() < limit) {
+        val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
         if (n < 0) break
         out.write(buffer, 0, n)
         if (System.nanoTime() - start > MAX_READ_NANOS) throw IOException("너무 느린 응답")

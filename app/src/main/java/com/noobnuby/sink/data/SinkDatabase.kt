@@ -19,6 +19,9 @@ interface LinkDao {
     @Query("SELECT COUNT(*) FROM links WHERE isRead = 0")
     suspend fun countUnread(): Int
 
+    @Query("SELECT id FROM links")
+    suspend fun allIds(): List<Long>
+
     @Query("SELECT * FROM links WHERE id = :id")
     suspend fun find(id: Long): Link?
 

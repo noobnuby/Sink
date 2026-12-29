@@ -16,20 +16,24 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** 저장된 링크의 제목을 페이지에서 가져온다. 실패해도 링크와 기존 제목은 그대로 둔다. */
+/** 저장된 링크의 제목과 썸네일을 페이지에서 가져온다. 실패해도 링크와 기존 제목은 그대로 둔다. */
 class TitleFetchWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val links = applicationContext.sinkApp.links
         // 그 사이 삭제된 링크
         val link = links.find(inputData.getLong(KEY_LINK_ID, 0)) ?: return Result.success()
-        val title = try {
-            withContext(Dispatchers.IO) { fetchTitle(link.url) }
+        return try {
+            withContext(Dispatchers.IO) {
+                val page = fetchPage(link.url)
+                // 이미지에서 실패해도 제목은 남도록 먼저 저장한다.
+                page?.title?.let { links.setTitle(link.id, it) }
+                page?.imageUrl?.let(::fetchImage)?.let { applicationContext.sinkApp.thumbnails.save(link.id, it) }
+            }
+            Result.success()
         } catch (e: IOException) {
-            Log.w("Sink", "제목을 가져오지 못함", e)
-            return if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure()
+            Log.w("Sink", "제목이나 썸네일을 가져오지 못함", e)
+            if (runAttemptCount + 1 < MAX_ATTEMPTS) Result.retry() else Result.failure()
         }
-        if (title != null) links.setTitle(link.id, title)
-        return Result.success()
     }
 
     companion object {

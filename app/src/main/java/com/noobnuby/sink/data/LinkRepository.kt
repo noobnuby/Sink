@@ -11,6 +11,8 @@ class LinkRepository(private val db: SinkDatabase) {
 
     suspend fun unreadCount(): Int = dao.countUnread()
 
+    suspend fun allIds(): List<Long> = dao.allIds()
+
     suspend fun find(id: Long): Link? = dao.find(id)
 
     /** 저장이 끝난 뒤 링크 id를 돌려준다. 이미 있는 주소면 안 읽음으로 바꿔 맨 위로 올린다. */

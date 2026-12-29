@@ -147,4 +147,29 @@ class PageTitleTest {
         assertNull(fetchTitle("ftp://127.0.0.1/x"))
         assertNull(fetchTitle("주소 아님"))
     }
+
+    private fun parseTitle(html: String) = parsePage(html).title
+
+    private fun fetchTitle(url: String) = fetchPage(url)?.title
+
+    @Test fun imageFromOpenGraphThenTwitter() {
+        val twitter = "<meta name='twitter:image' content='/t.png'>"
+        assertEquals("/t.png", parsePage(twitter).imageUrl)
+        assertEquals("/o.png?a=1&b=2", parsePage("$twitter<meta property='og:image' content='/o.png?a=1&amp;b=2'>").imageUrl)
+        assertNull(parsePage("<meta property='og:image' content=' '><img src='/x.png'>").imageUrl)
+    }
+
+    @Test fun relativeImageUsesAddressAfterRedirect() = TestServer { path ->
+        if (path == "/a") Reply(status = 302, location = "/post/1") else Reply("<meta property='og:image' content='x.png'>")
+    }.use { assertEquals("${it.url}/post/x.png", fetchPage("${it.url}/a")?.imageUrl) }
+
+    @Test fun dataImageIsIgnored() =
+        TestServer { Reply("<meta property='og:image' content='data:image/png;base64,AA'>") }
+            .use { assertNull(fetchPage(it.url)?.imageUrl) }
+
+    @Test fun onlyImagesWithinSizeLimit() {
+        TestServer { Reply(type = "image/png", body = ByteArray(10)) }.use { assertEquals(10, fetchImage(it.url)?.size) }
+        TestServer { Reply("<p>") }.use { assertNull(fetchImage(it.url)) }
+        TestServer { Reply(type = "image/png", body = ByteArray(MAX_IMAGE_BYTES + 1)) }.use { assertNull(fetchImage(it.url)) }
+    }
 }

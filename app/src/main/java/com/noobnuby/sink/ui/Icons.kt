@@ -6,24 +6,26 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-internal val CheckIcon = lineIcon("Check") {
-    moveTo(5f, 12.5f)
-    lineTo(10f, 17.5f)
-    lineTo(19.5f, 7f)
+/** 안 읽은 글. 누르면 읽음이 된다. */
+internal val CircleIcon = lineIcon("Circle") {
+    moveTo(3f, 12f)
+    arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+    arcToRelative(9f, 9f, 0f, true, true, -18f, 0f)
+    close()
 }
 
-internal val UndoIcon = lineIcon("Undo") {
-    moveTo(8.5f, 5f)
-    lineTo(4.5f, 9f)
-    lineTo(8.5f, 13f)
-    moveTo(4.5f, 9f)
-    horizontalLineTo(14.5f)
-    arcToRelative(4.75f, 4.75f, 0f, false, true, 0f, 9.5f)
-    horizontalLineTo(8f)
-}
+/** 읽은 글. 체크 모양은 뚫려 있어 배경색이 보인다. */
+internal val CheckedCircleIcon = ImageVector.Builder("CheckedCircle", 24.dp, 24.dp, 24f, 24f).addPath(
+    addPathNodes(
+        "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2z" +
+            "M10,17l-5,-5 1.41,-1.41L10,14.17l7.59,-7.59L19,8l-9,9z",
+    ),
+    fill = SolidColor(Color.Black),
+).build()
 
 internal val BackIcon = lineIcon("Back", autoMirror = true) {
     moveTo(11f, 5f)

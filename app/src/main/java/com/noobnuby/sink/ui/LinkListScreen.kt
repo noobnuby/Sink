@@ -3,13 +3,17 @@ package com.noobnuby.sink.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -20,6 +24,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -48,13 +54,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +76,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.noobnuby.sink.R
 import com.noobnuby.sink.data.Link
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,7 +90,9 @@ internal fun LinkListScreen(viewModel: MainViewModel) {
     val snackbar = remember { SnackbarHostState() }
     val showingRead = viewModel.showingRead
 
-    UndoDeleteEffect(viewModel, snackbar)
+    val thumbnails by viewModel.thumbnails.collectAsStateWithLifecycle()
+
+    UndoEffect(viewModel, snackbar)
 
     Scaffold(
         topBar = {
@@ -124,9 +140,11 @@ internal fun LinkListScreen(viewModel: MainViewModel) {
                 isRead = showingRead,
                 state = if (showingRead) readListState else unreadListState,
                 today = viewModel.today,
+                thumbnails = thumbnails,
+                loadThumbnail = viewModel::loadThumbnail,
                 bottomPadding = PaddingValues(bottom = padding.calculateBottomPadding()),
                 onOpen = { openLink(context, it.url) },
-                onToggleRead = { viewModel.setRead(it, !showingRead) },
+                onToggleRead = viewModel::toggleRead,
                 onDelete = viewModel::delete,
             )
         }
@@ -134,16 +152,23 @@ internal fun LinkListScreen(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun UndoDeleteEffect(viewModel: MainViewModel, snackbar: SnackbarHostState) {
-    val link = viewModel.deleted
-    val message = stringResource(R.string.ui_deleted)
-    val undo = stringResource(R.string.ui_undo)
-    // 다른 링크를 또 지우면 이전 안내는 취소되고 새 안내로 바뀐다.
-    LaunchedEffect(link) {
-        if (link == null) return@LaunchedEffect
-        when (snackbar.showSnackbar(message, undo, duration = SnackbarDuration.Long)) {
-            SnackbarResult.ActionPerformed -> viewModel.undoDelete(link)
-            SnackbarResult.Dismissed -> viewModel.forgetDeleted(link)
+private fun UndoEffect(viewModel: MainViewModel, snackbar: SnackbarHostState) {
+    val action = viewModel.undoable
+    val resources = LocalResources.current
+    // 이어서 다른 동작을 하면 이전 안내는 취소되고 새 안내로 바뀐다.
+    LaunchedEffect(action) {
+        val message = when (action) {
+            null -> return@LaunchedEffect
+            is Undoable.Deleted -> R.string.ui_deleted
+            is Undoable.Moved -> if (action.link.isRead) R.string.ui_moved_to_unread else R.string.ui_moved_to_read
+        }
+        val duration = if (action is Undoable.Deleted) SnackbarDuration.Long else SnackbarDuration.Short
+        val result = snackbar.showSnackbar(
+            resources.getString(message), resources.getString(R.string.ui_undo), duration = duration,
+        )
+        when (result) {
+            SnackbarResult.ActionPerformed -> viewModel.undo(action)
+            SnackbarResult.Dismissed -> viewModel.forget(action)
         }
     }
 }
@@ -154,6 +179,8 @@ private fun LinkList(
     isRead: Boolean,
     state: LazyListState,
     today: LocalDate,
+    thumbnails: Map<Long, Long>,
+    loadThumbnail: (Long) -> Bitmap?,
     bottomPadding: PaddingValues,
     onOpen: (Link) -> Unit,
     onToggleRead: (Link) -> Unit,
@@ -167,7 +194,14 @@ private fun LinkList(
     KeepAtTop(state, links.first().id)
     LazyColumn(Modifier.fillMaxSize(), state, contentPadding = bottomPadding) {
         items(links, key = { it.id }) { link ->
-            LinkRow(link, today, { onOpen(link) }, { onToggleRead(link) }, { onDelete(link) })
+            LinkRow(
+                link,
+                today,
+                thumbnail = thumbnails[link.id]?.let { version -> { Thumbnail(link.id, version, loadThumbnail) } },
+                onOpen = { onOpen(link) },
+                onToggleRead = { onToggleRead(link) },
+                onDelete = { onDelete(link) },
+            )
             HorizontalDivider()
         }
     }
@@ -185,10 +219,28 @@ private fun KeepAtTop(state: LazyListState, firstId: Long) {
     }
 }
 
+/** 제목이 바로 옆에 있어서 화면 읽기 프로그램에는 따로 알리지 않는다. */
+@Composable
+private fun Thumbnail(id: Long, version: Long, load: (Long) -> Bitmap?) {
+    val image by produceState<ImageBitmap?>(null, id, version) {
+        value = withContext(Dispatchers.IO) { load(id)?.asImageBitmap() }
+    }
+    val modifier = Modifier
+        .size(56.dp)
+        .clip(MaterialTheme.shapes.small)
+        .background(MaterialTheme.colorScheme.surfaceVariant)
+        .testTag("thumbnail")
+    when (val loaded = image) {
+        null -> Box(modifier)
+        else -> Image(loaded, contentDescription = null, modifier, contentScale = ContentScale.Crop)
+    }
+}
+
 @Composable
 private fun LinkRow(
     link: Link,
     today: LocalDate,
+    thumbnail: (@Composable () -> Unit)?,
     onOpen: () -> Unit,
     onToggleRead: () -> Unit,
     onDelete: () -> Unit,
@@ -208,6 +260,10 @@ private fun LinkRow(
                 .padding(start = 16.dp, top = 12.dp, end = 4.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (thumbnail != null) {
+                thumbnail()
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     link.title ?: link.url,
@@ -229,7 +285,7 @@ private fun LinkRow(
             }
             IconButton(onClick = onToggleRead) {
                 Icon(
-                    if (link.isRead) UndoIcon else CheckIcon,
+                    if (link.isRead) CheckedCircleIcon else CircleIcon,
                     stringResource(if (link.isRead) R.string.ui_mark_unread else R.string.ui_mark_read),
                     tint = MaterialTheme.colorScheme.primary,
                 )
