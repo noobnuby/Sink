@@ -1,0 +1,5 @@
+<resources>
+    <string name="share_saved">저장됨</string>
+    <string name="share_no_link">링크가 없어요</string>
+    <string name="share_failed">저장하지 못했어요</string>
+</resources>

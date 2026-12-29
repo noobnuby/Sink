@@ -1,0 +1,33 @@
+<resources>
+    <string name="ui_settings">설정</string>
+    <string name="ui_back">뒤로</string>
+    <string name="ui_tab_unread">안 읽음</string>
+    <string name="ui_tab_unread_count">안 읽음 %1$d</string>
+    <string name="ui_tab_read">읽음</string>
+    <string name="ui_mark_read">읽음으로 표시</string>
+    <string name="ui_mark_unread">안 읽음으로 되돌리기</string>
+    <string name="ui_open">열기</string>
+    <string name="ui_more">삭제 메뉴 열기</string>
+    <string name="ui_delete">삭제</string>
+    <string name="ui_deleted">삭제했어요</string>
+    <string name="ui_undo">실행 취소</string>
+    <string name="ui_no_app">이 링크를 열 수 있는 앱이 없어요</string>
+    <string name="ui_empty_unread_title">안 읽은 글이 없어요</string>
+    <string name="ui_empty_unread_body">다른 앱에서 공유를 누르고 Sink를 고르면 여기에 저장돼요.</string>
+    <string name="ui_empty_read_title">읽은 글이 없어요</string>
+    <string name="ui_empty_read_body">안 읽음 목록에서 ✓를 누르면 여기로 옮겨져요.</string>
+    <string name="ui_host_and_date">%1$s · %2$s</string>
+    <string name="ui_today">오늘</string>
+    <string name="ui_yesterday">어제</string>
+    <string name="ui_days_ago">%1$d일 전</string>
+    <string name="ui_date_this_year">M월 d일</string>
+    <string name="ui_date_other_year">yyyy년 M월 d일</string>
+    <string name="ui_reminder">매일 알림</string>
+    <string name="ui_reminder_summary">안 읽은 글이 있을 때만 알려요. 몇 분 늦을 수 있어요.</string>
+    <string name="ui_reminder_time">알림 시간</string>
+    <string name="ui_permission_title">알림 권한이 꺼져 있어요</string>
+    <string name="ui_permission_body">시스템 설정에서 알림을 켜야 알림을 받을 수 있어요. 저장과 목록은 그대로 쓸 수 있어요.</string>
+    <string name="ui_permission_open">시스템 설정 열기</string>
+    <string name="ui_confirm">확인</string>
+    <string name="ui_cancel">취소</string>
+</resources>

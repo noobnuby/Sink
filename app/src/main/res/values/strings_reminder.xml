@@ -1,0 +1,4 @@
+<resources>
+    <string name="reminder_channel">읽기 알림</string>
+    <string name="reminder_unread">안 읽은 글 %d개</string>
+</resources>
