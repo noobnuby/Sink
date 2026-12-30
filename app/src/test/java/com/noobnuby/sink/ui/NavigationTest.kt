@@ -3,6 +3,8 @@ package com.noobnuby.sink.ui
 import android.Manifest
 import android.content.Intent
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,7 +30,7 @@ class NavigationTest : MainActivityTestBase() {
             )
         }
         waitForText("안 읽은 글이 없어요")
-        rule.onNodeWithText("안 읽음").assertIsSelected()
+        rule.onNode(hasText("안 읽음") and isSelectable()).assertIsSelected()
     }
 
     @Test fun backFromSettingsReturnsToList() {

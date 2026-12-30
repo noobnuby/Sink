@@ -38,6 +38,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     val read = links(isRead = true)
     val thumbnails: StateFlow<Map<Long, Long>> = thumbnailStore.versions
     val reminder: StateFlow<ReminderSettings> = settingsStore.settings
+    val theme: StateFlow<ThemeMode> = app.sinkApp.theme.mode
 
     var showingRead by mutableStateOf(false)
     var showingSettings by mutableStateOf(false)
@@ -107,6 +108,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             viewModelScope.launch(Dispatchers.IO) { thumbnailStore.delete(action.link.id) }
         }
     }
+
+    fun updateTheme(value: ThemeMode) = app.sinkApp.theme.update(value)
 
     fun updateReminder(value: ReminderSettings) {
         settingsStore.update(value)

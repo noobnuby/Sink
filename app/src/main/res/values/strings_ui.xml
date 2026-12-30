@@ -27,6 +27,10 @@
     <string name="ui_reminder">매일 알림</string>
     <string name="ui_reminder_summary">안 읽은 글이 있을 때만 알려요. 몇 분 늦을 수 있어요.</string>
     <string name="ui_reminder_time">알림 시간</string>
+    <string name="ui_theme">화면 테마</string>
+    <string name="ui_theme_system">기기 설정</string>
+    <string name="ui_theme_light">밝게</string>
+    <string name="ui_theme_dark">어둡게</string>
     <string name="ui_permission_title">알림 권한이 꺼져 있어요</string>
     <string name="ui_permission_body">시스템 설정에서 알림을 켜야 알림을 받을 수 있어요. 저장과 목록은 그대로 쓸 수 있어요.</string>
     <string name="ui_permission_open">시스템 설정 열기</string>

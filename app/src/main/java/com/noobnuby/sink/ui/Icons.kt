@@ -18,7 +18,7 @@ internal val CircleIcon = lineIcon("Circle") {
     close()
 }
 
-/** 읽은 글. 체크 모양은 뚫려 있어 배경색이 보인다. */
+/** 읽은 글. 체크 모양은 뚫려 있어 뒤가 보인다. */
 internal val CheckedCircleIcon = ImageVector.Builder("CheckedCircle", 24.dp, 24.dp, 24f, 24f).addPath(
     addPathNodes(
         "M12,2C6.48,2 2,6.48 2,12s4.48,10 10,10 10,-4.48 10,-10S17.52,2 12,2z" +
@@ -32,6 +32,21 @@ internal val BackIcon = lineIcon("Back", autoMirror = true) {
     lineTo(4f, 12f)
     lineTo(11f, 19f)
     moveTo(4f, 12f)
+    horizontalLineTo(20f)
+}
+
+internal val SettingsIcon = lineIcon("Settings") {
+    moveTo(4f, 8f)
+    horizontalLineTo(14f)
+    arcToRelative(2f, 2f, 0f, true, true, 4f, 0f)
+    arcToRelative(2f, 2f, 0f, true, true, -4f, 0f)
+    moveTo(18f, 8f)
+    horizontalLineTo(20f)
+    moveTo(4f, 16f)
+    horizontalLineTo(6f)
+    arcToRelative(2f, 2f, 0f, true, true, 4f, 0f)
+    arcToRelative(2f, 2f, 0f, true, true, -4f, 0f)
+    moveTo(10f, 16f)
     horizontalLineTo(20f)
 }
 

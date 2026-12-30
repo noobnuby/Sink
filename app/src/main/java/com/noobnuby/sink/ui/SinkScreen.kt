@@ -13,7 +13,10 @@ fun SinkScreen(viewModel: MainViewModel) {
     if (viewModel.showingSettings) {
         BackHandler { viewModel.showingSettings = false }
         val reminder by viewModel.reminder.collectAsStateWithLifecycle()
+        val theme by viewModel.theme.collectAsStateWithLifecycle()
         SettingsScreen(
+            theme = theme,
+            onThemeChange = viewModel::updateTheme,
             reminder = reminder,
             notificationsAllowed = viewModel.notificationsAllowed,
             onReminderChange = viewModel::updateReminder,

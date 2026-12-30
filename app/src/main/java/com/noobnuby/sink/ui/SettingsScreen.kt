@@ -9,6 +9,7 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,8 +18,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -28,11 +32,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,9 +54,10 @@ import com.noobnuby.sink.R
 import com.noobnuby.sink.reminder.ReminderSettings
 import java.util.Calendar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
+    theme: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
     reminder: ReminderSettings,
     notificationsAllowed: Boolean,
     onReminderChange: (ReminderSettings) -> Unit,
@@ -63,59 +68,73 @@ internal fun SettingsScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.ui_settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(BackIcon, stringResource(R.string.ui_back)) }
-                },
-                windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-            )
+            Row(
+                Modifier
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                    )
+                    .padding(start = 8.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onBack) { Icon(BackIcon, stringResource(R.string.ui_back)) }
+                ScreenTitle(stringResource(R.string.ui_settings))
+            }
         },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { padding ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(padding)) {
             if (!notificationsAllowed) PermissionCard { openNotificationSettings(context) }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .toggleable(reminder.enabled, role = Role.Switch) {
-                        onReminderChange(reminder.copy(enabled = it))
+            Surface(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .toggleable(reminder.enabled, role = Role.Switch) {
+                                onReminderChange(reminder.copy(enabled = it))
+                            }
+                            .heightIn(min = 72.dp)
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.ui_reminder), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.ui_reminder_summary),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = reminder.enabled, onCheckedChange = null)
                     }
-                    .heightIn(min = 72.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.ui_reminder), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        stringResource(R.string.ui_reminder_summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = reminder.enabled, role = Role.Button) { pickingTime = true }
+                            .alpha(if (reminder.enabled) 1f else 0.38f)
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            stringResource(R.string.ui_reminder_time),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            timeText(context, reminder.hour, reminder.minute),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
-                Switch(checked = reminder.enabled, onCheckedChange = null)
             }
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = reminder.enabled, role = Role.Button) { pickingTime = true }
-                    .alpha(if (reminder.enabled) 1f else 0.38f)
-                    .heightIn(min = 56.dp)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.ui_reminder_time),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    timeText(context, reminder.hour, reminder.minute),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            ThemeCard(theme, onThemeChange)
         }
     }
 
@@ -132,9 +151,40 @@ internal fun SettingsScreen(
 }
 
 @Composable
+private fun ThemeCard(theme: ThemeMode, onChange: (ThemeMode) -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 12.dp)) {
+            Text(stringResource(R.string.ui_theme), style = MaterialTheme.typography.titleMedium)
+            FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (mode in ThemeMode.entries) {
+                    PillTab(
+                        stringResource(
+                            when (mode) {
+                                ThemeMode.SYSTEM -> R.string.ui_theme_system
+                                ThemeMode.LIGHT -> R.string.ui_theme_light
+                                ThemeMode.DARK -> R.string.ui_theme_dark
+                            },
+                        ),
+                        selected = theme == mode,
+                        onClick = { onChange(mode) },
+                        role = Role.RadioButton,
+                        unselectedColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PermissionCard(onOpenSettings: () -> Unit) {
     Card(
-        Modifier.fillMaxWidth().padding(16.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,

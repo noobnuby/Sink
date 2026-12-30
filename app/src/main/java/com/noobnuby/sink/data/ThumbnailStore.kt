@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** 링크 id별로 작게 줄인 대표 이미지를 파일로 보관한다. 없어져도 링크에는 영향이 없다. */
+/** 링크 id별로 카드에 맞게 줄인 대표 이미지를 파일로 보관한다. 없어져도 링크에는 영향이 없다. */
 class ThumbnailStore(context: Context) {
     private val dir = File(context.filesDir, "thumbnails")
     private val state = MutableStateFlow(
@@ -48,17 +48,24 @@ class ThumbnailStore(context: Context) {
     private fun shrink(image: ByteArray): Bitmap? {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(image, 0, image.size, options)
-        val shortSide = minOf(options.outWidth, options.outHeight)
+        val width = options.outWidth
+        val height = options.outHeight
         // 해석할 수 없거나 1x1 같은 추적용 이미지
-        if (shortSide < MIN_SIDE) return null
+        if (minOf(width, height) < MIN_SIDE) return null
+        // 아주 길쭉한 이미지는 카드에서 어차피 잘리므로 가운데만 남긴다.
+        val croppedWidth = minOf(width.toFloat(), height * MAX_RATIO)
+        val croppedHeight = minOf(height.toFloat(), width / MIN_RATIO)
+        val scale = minOf(1f, MAX_SIDE / maxOf(croppedWidth, croppedHeight))
         options.inJustDecodeBounds = false
-        options.inSampleSize = Integer.highestOneBit(maxOf(1, shortSide / SIDE))
+        options.inSampleSize = Integer.highestOneBit((1 / scale).toInt())
         val bitmap = BitmapFactory.decodeByteArray(image, 0, image.size, options) ?: return null
-        return ThumbnailUtils.extractThumbnail(bitmap, SIDE, SIDE)
+        return ThumbnailUtils.extractThumbnail(bitmap, (croppedWidth * scale).toInt(), (croppedHeight * scale).toInt())
     }
 
     private companion object {
-        const val SIDE = 224
+        const val MAX_SIDE = 1080
+        const val MIN_RATIO = 0.75f
+        const val MAX_RATIO = 2f
         const val MIN_SIDE = 32
 
         @Suppress("DEPRECATION")

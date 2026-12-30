@@ -4,7 +4,7 @@ import android.app.Application
 import android.app.NotificationManager
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import com.noobnuby.sink.MainActivity
 import com.noobnuby.sink.sinkApp
@@ -30,7 +30,7 @@ abstract class MainActivityTestBase {
         rule.waitUntil(5_000) { rule.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
 
     protected fun openSettings() {
-        rule.onNodeWithText("설정").performClick()
+        rule.onNodeWithContentDescription("설정").performClick()
         waitForText("매일 알림")
     }
 

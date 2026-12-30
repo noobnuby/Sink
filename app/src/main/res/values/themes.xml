@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.Sink" parent="@android:style/Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Sink" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
 </resources>

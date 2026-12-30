@@ -1,5 +1,6 @@
 package com.noobnuby.sink.share
 
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker.Result
@@ -15,9 +16,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.shadows.ShadowBitmapFactory
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // 실제로 디코딩해야 크기를 확인할 수 있다.
 class TitleFetchWorkerTest {
     private val app = ApplicationProvider.getApplicationContext<SinkApp>()
 
@@ -60,8 +62,8 @@ class TitleFetchWorkerTest {
         }
     }
 
-    private fun png(side: Int) = ByteArrayOutputStream().also {
-        Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+    private fun png(width: Int, height: Int = width) = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
     }.toByteArray()
 
     private fun pageWithImage(image: Reply) = TestServer { path ->
@@ -69,17 +71,35 @@ class TitleFetchWorkerTest {
     }
 
     @Test fun savesThumbnail() = runBlocking {
-        pageWithImage(Reply(type = "image/png", body = png(400))).use {
-            val id = app.links.save(it.url, null)
-            assertEquals(Result.success(), run(id))
-            assertEquals(224, app.thumbnails.load(id)?.width)
-            assertTrue(id in ThumbnailStore(app).versions.value)
+        // 원본 크기 → 저장 크기: 작으면 그대로, 크면 줄이고, 길쭉하면 가운데만.
+        val sizes = mapOf(
+            (400 to 300) to (400 to 300),
+            (2160 to 1440) to (1080 to 720),
+            (300 to 3000) to (300 to 400),
+            (3000 to 300) to (600 to 300),
+        )
+        for ((original, expected) in sizes) {
+            pageWithImage(Reply(type = "image/png", body = png(original.first, original.second))).use {
+                val id = app.links.save(it.url, null)
+                assertEquals(Result.success(), run(id))
+                assertEquals(expected, app.thumbnails.load(id)?.let { saved -> saved.width to saved.height })
+                assertTrue(id in ThumbnailStore(app).versions.value)
+            }
         }
     }
 
+    @Test fun updateFromSmallThumbnailsBackfillsAgain() = runBlocking {
+        val id = app.links.save("https://a.com", null)
+        app.getSharedPreferences("thumbnails", Context.MODE_PRIVATE).edit().putBoolean("backfilled", true).commit()
+        val info = shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName)
+        info.firstInstallTime = 1
+        info.lastUpdateTime = 2
+        val queued = mutableListOf<Long>()
+        backfillThumbnails(app) { queued += it }
+        assertEquals(listOf(id), queued)
+    }
+
     @Test fun brokenOrTinyImageKeepsTitleOnly() = runBlocking {
-        // 기본값은 깨진 이미지도 가짜 비트맵으로 돌려준다.
-        ShadowBitmapFactory.setAllowInvalidImageData(false)
         for (body in listOf(ByteArray(50), png(1))) {
             pageWithImage(Reply(type = "image/png", body = body)).use {
                 val id = app.links.save(it.url, null)

@@ -10,7 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.runtime.getValue
 import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.noobnuby.sink.ui.MainViewModel
@@ -32,7 +34,10 @@ class MainActivity : ComponentActivity() {
             showUnreadIfRequested(intent)
             requestNotificationPermissionOnce()
         }
-        setContent { SinkTheme { SinkScreen(viewModel) } }
+        setContent {
+            val theme by viewModel.theme.collectAsStateWithLifecycle()
+            SinkTheme(theme) { SinkScreen(viewModel) }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
